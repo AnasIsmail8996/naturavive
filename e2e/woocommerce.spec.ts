@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { orderProof, sameOrigin, validOrderInput, wooRequest } from "../src/lib/woocommerce";
+import { orderProof, sameOrigin, validOrderInput, wooRequest, wooAddress } from "../src/lib/woocommerce";
+
+test("address payload includes optional empty fields required by Woo schema", () => {
+  const input = { first_name: " Test ", email: "test@example.com", country: "US" };
+  expect(wooAddress(input)).toMatchObject({ first_name: "Test", company: "", address_2: "", phone: "" });
+  expect(wooAddress(input)).not.toHaveProperty("email");
+  expect(wooAddress(input, true)).toHaveProperty("email", "test@example.com");
+});
 import { GET as importCart } from "../src/app/api/woocommerce/import/route";
 import { POST as paymentStatus } from "../src/app/api/woocommerce/payment-status/route";
 import { getStripe } from "../src/lib/stripe";

@@ -4,6 +4,11 @@ import { getStripe } from "./stripe";
 export const WOO_ORIGIN = "https://coastalvitality.us";
 export const CHECKOUT_ORIGIN = "https://coastalvitalitys.com";
 export const WOO_COOKIE = "coastal_woo_cart";
+export function wooAddress(value: unknown, billing = false) {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const fields = ["first_name", "last_name", "company", "address_1", "address_2", "city", "state", "postcode", "country", "phone", ...(billing ? ["email"] : [])];
+  return Object.fromEntries(fields.map(field => [field, typeof input[field] === "string" ? input[field].trim() : ""]));
+}
 export function livePaymentsConfigured() {
   return /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || "");
 }

@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { livePaymentsConfigured, sameOrigin, WOO_COOKIE, WooError, wooRequest } from "@/lib/woocommerce";
+import { livePaymentsConfigured, sameOrigin, WOO_COOKIE, WooError, wooRequest, wooAddress } from "@/lib/woocommerce";
 
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 export async function GET() {
@@ -22,6 +22,10 @@ export async function POST(request: Request) {
     const routes: Record<string, string> = { address: "cart/update-customer", coupon: "cart/apply-coupon", removeCoupon: "cart/remove-coupon", shipping: "cart/select-shipping-rate", checkout: "checkout" };
     if (!Object.hasOwn(routes, action) || !data || typeof data !== "object" || Array.isArray(data)) return reply({ error: "Invalid cart action." }, 400);
     if (action === "checkout" && !livePaymentsConfigured()) return reply({ error: "Card payment is not available yet. Please use the store checkout." }, 503);
+    if (action === "address" || action === "checkout") {
+      data.billing_address = wooAddress(data.billing_address, true);
+      data.shipping_address = wooAddress(data.shipping_address);
+    }
     const body = action === "checkout" ? { billing_address: data.billing_address, shipping_address: data.shipping_address, additional_fields: data.additional_fields, customer_note: data.customer_note, payment_method: "coastal_com", payment_data: [] } : data;
     return reply(await wooRequest(`wc/store/v1/${routes[action]}`, body, token));
   } catch (error) { return reply({ error: error instanceof SyntaxError ? "Invalid request." : error instanceof Error ? error.message : "Unable to update checkout." }, error instanceof SyntaxError ? 400 : error instanceof WooError ? error.status : 503); }
