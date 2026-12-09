@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { createWooSandboxSession, sandboxPaymentsConfigured } from "@/lib/woocommerce-sandbox";
 import { livePaymentsConfigured, sameOrigin, WOO_COOKIE, WooError, wooRequest, wooAddress } from "@/lib/woocommerce";
 
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -8,7 +9,7 @@ export async function GET() {
     const token = (await cookies()).get(WOO_COOKIE)?.value;
     if (!token) return reply({ error: "Your checkout link has expired. Return to your .us cart and continue to checkout again." }, 401);
     const [cart, config] = await Promise.all([wooRequest("wc/store/v1/cart", undefined, token), wooRequest("coastal-bridge/v1/config")]);
-    return reply({ cart, config: { ...config, livePayments: livePaymentsConfigured() } });
+    return reply({ cart, config: { ...config, livePayments: livePaymentsConfigured(), testPayments: sandboxPaymentsConfigured() } });
   } catch (error) { return reply({ error: error instanceof Error ? error.message : "Unable to load cart." }, error instanceof WooError ? error.status : 503); }
 }
 export async function POST(request: Request) {
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 16000) return reply({ error: "Request too large." }, 400);
     const { action, data } = JSON.parse(raw);
+    if (action === "sandbox") return reply({ testUrl: await createWooSandboxSession(token, new URL(request.url).origin) });
     const routes: Record<string, string> = { address: "cart/update-customer", coupon: "cart/apply-coupon", removeCoupon: "cart/remove-coupon", shipping: "cart/select-shipping-rate", checkout: "checkout" };
     if (!Object.hasOwn(routes, action) || !data || typeof data !== "object" || Array.isArray(data)) return reply({ error: "Invalid cart action." }, 400);
     if (action === "checkout" && !livePaymentsConfigured()) return reply({ error: "Card payment is not available yet. Please use the store checkout." }, 503);

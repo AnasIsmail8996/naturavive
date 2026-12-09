@@ -32,3 +32,8 @@ Order source and checkout domain appear in WooCommerce order details and adminis
 - Desktop and 320px mobile preview checked; no horizontal overflow.
 
 Public redirection is enabled in version 1.0.1 at the user request. Normal checkout redirects with the existing cart to the custom site. Live payment/order-email verification is still required; the custom checkout shows its payment availability and native-checkout fallback while live Stripe is unconfigured.
+## Local dummy-card testing
+
+Run `npm run dev` with a Stripe test secret key. Imported Woo carts show LOCAL TEST MODE and Continue to test payment. The sandbox action reads the server cart total and creates a Stripe test session without creating a Woo order, reducing stock, sending order emails, or running fulfillment. The result page checks Stripe payment status and the current cart proof.
+
+Sandbox mode is disabled in production and with live keys. Production Woo payment reconciliation continues to require a live paid session. Local sandbox testing therefore verifies cart, address, Stripe payment and return flow, not live Woo order fulfillment. Use Stripe card 4242 4242 4242 4242, a future expiry, and any three-digit CVC.

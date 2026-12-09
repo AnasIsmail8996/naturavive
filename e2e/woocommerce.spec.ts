@@ -65,3 +65,33 @@ test("payment reconciliation requires matching order proof and a live paid sessi
     expect(await (await paymentStatus(request())).json()).toMatchObject({ verified: true, paid: false });
   } finally { stripe.checkout.sessions.retrieve = original; }
 });
+
+import { sandboxPaymentsConfigured, createWooSandboxSession } from "../src/lib/woocommerce-sandbox";
+test("sandbox cannot run in production or with a live key", async () => {
+  const env = process.env as Record<string, string | undefined>;
+  const mode=env.NODE_ENV, key=env.STRIPE_SECRET_KEY;
+  try {
+    env.NODE_ENV="production"; env.STRIPE_SECRET_KEY="sk_test_fixture";
+    expect(sandboxPaymentsConfigured()).toBe(false);
+    await expect(createWooSandboxSession("test", "http://localhost:3000")).rejects.toThrow("not enabled");
+    env.NODE_ENV="development"; env.STRIPE_SECRET_KEY="sk_live_fixture";
+    expect(sandboxPaymentsConfigured()).toBe(false);
+    env.STRIPE_SECRET_KEY="sk_test_fixture";
+    expect(sandboxPaymentsConfigured()).toBe(true);
+  } finally { env.NODE_ENV=mode; env.STRIPE_SECRET_KEY=key; }
+});
+test("sandbox reads authoritative cart and never creates Woo orders", async () => {
+  const env=process.env as Record<string,string|undefined>;
+  const mode=env.NODE_ENV,key=env.STRIPE_SECRET_KEY, fetchOriginal=global.fetch;
+  env.NODE_ENV="development";env.STRIPE_SECRET_KEY="sk_test_fixture";
+  const stripe=getStripe(), createOriginal=stripe.checkout.sessions.create;
+  const paths: string[]=[];
+  let captured: unknown;
+  global.fetch=(async (url) => {paths.push(String(url));return Response.json({items:[{name:"Fixture",quantity:2}],totals:{total_price:"3000",currency_code:"USD",currency_minor_unit:2},billing_address:{email:"test@example.com"}});}) as typeof fetch;
+  stripe.checkout.sessions.create=(async (body: unknown) => {captured=body;return {url:"https://checkout.stripe.com/test",livemode:false};}) as unknown as typeof createOriginal;
+  try {
+    expect(await createWooSandboxSession("guest", "http://localhost:3000")).toBe("https://checkout.stripe.com/test");
+    expect(paths).toEqual(["https://coastalvitality.us/wp-json/wc/store/v1/cart"]);
+    expect(captured).toMatchObject({line_items:[{price_data:{unit_amount:3000}}],metadata:{sandbox:"woo-cart"}});
+  } finally {global.fetch=fetchOriginal;stripe.checkout.sessions.create=createOriginal;env.NODE_ENV=mode;env.STRIPE_SECRET_KEY=key;}
+});

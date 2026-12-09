@@ -8,6 +8,7 @@ import { EmptyCart } from "./CommerceShell";
 import { OrderSummary } from "./OrderSummary";
 import { checkoutConfig, formatMoney, usStates } from "@/config/checkout";
 import { checkoutCopy } from "@/data/checkout";
+import { Toast } from "@/components/ui/Toast";
 import styles from "./checkout.module.css";
 
 export function CheckoutContent({ canceled = false }: { canceled?: boolean }) {
@@ -43,7 +44,7 @@ export function CheckoutContent({ canceled = false }: { canceled?: boolean }) {
   }
   if (!ready) return <p role="status" className={styles.empty}>Loading checkout...</p>;
   if (!items.length) return <EmptyCart />;
-  return <>
+  return <>{(error || canceled) && <Toast key={error || "canceled"} error={!!error} message={error || "Payment canceled. Your cart is saved."} />}
     <p className={styles.shippingNotice}>{checkoutCopy.shippingNotice}</p>
     {canceled && <p role="status" className={styles.notice}>Payment was canceled. Your cart is saved and you can try again.</p>}
     <div className={styles.grid}>

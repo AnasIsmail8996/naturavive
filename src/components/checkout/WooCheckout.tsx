@@ -3,11 +3,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CreditCard, LockKeyhole } from "lucide-react";
+import { Toast } from "@/components/ui/Toast";
 import styles from "./checkout.module.css";
 
 type Address = Record<string, string>;
 type ExtraField = { id: string; label: string; type: string; required: boolean; location: string; options: { value: string; label: string }[] };
-type Config = { fields: ExtraField[]; countries: Record<string, string>; states: Record<string, Record<string, string>>; livePayments: boolean };
+type Config = { fields: ExtraField[]; countries: Record<string, string>; states: Record<string, Record<string, string>>; livePayments: boolean; testPayments: boolean };
 type Totals = { currency_code: string; currency_minor_unit: number; total_price: string; total_items: string; total_shipping: string; total_tax: string; total_discount: string; total_fees: string };
 type Cart = {
   items: { key: string; name: string; quantity: number; images: { src: string }[]; variation: { attribute: string; value: string }[]; totals: { line_total: string }; prices: { price: string } }[];
@@ -33,6 +34,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState(expired ? "This checkout link expired. Return to your cart and try again." : "");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const [coupon, setCoupon] = useState("");
   const [address, setAddress] = useState<Address>({ country: "US" });
   const [billing, setBilling] = useState<Address>({ country: "US" });
@@ -57,8 +59,8 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   }, [expired]);
   async function mutate(action: string, data: unknown) {
     if (inFlight.current) return;
-    inFlight.current = true; setBusy(true); setError("");
-    try { const result = await cartAction(action, data); result.items = result.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) })); setCart(result); setReviewed(false); }
+    inFlight.current = true; setBusy(true); setError(""); setNotice("");
+    try { const result = await cartAction(action, data); result.items = result.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) })); setCart(result); setReviewed(false); setNotice(action === "coupon" ? "Coupon applied." : action === "removeCoupon" ? "Coupon removed." : "Shipping updated."); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -72,9 +74,15 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       if (!reviewed) {
         const updated = await cartAction("address", addresses);
         updated.items = updated.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) }));
-        setCart(updated); setReviewed(true);
+        setCart(updated); setReviewed(true); setNotice("Order total updated. You can continue to payment.");
       } else {
-        const result = await cartAction("checkout", { ...addresses, additional_fields: extras, customer_note: customerNote });
+        const result = await cartAction(config?.testPayments ? "sandbox" : "checkout", { ...addresses, additional_fields: extras, customer_note: customerNote });
+        if (config?.testPayments) {
+          const testDestination = new URL(result.testUrl);
+          if (testDestination.origin !== "https://checkout.stripe.com") throw new Error("Invalid sandbox checkout URL.");
+          window.location.assign(testDestination.href);
+          return;
+        }
         const destination = new URL(result.payment_result?.redirect_url);
         if (destination.origin !== "https://coastalvitalitys.com" || destination.pathname !== "/api/woocommerce/pay") throw new Error("Payment could not be started. Please return to your cart and try again.");
         window.location.assign(destination.href);
@@ -87,7 +95,8 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   const money = (amount: string) => new Intl.NumberFormat("en-US", { style: "currency", currency: cart.totals.currency_code }).format(Number(amount || 0) / 10 ** cart.totals.currency_minor_unit);
   function changeAddress(value: Address) { setAddress(value); setReviewed(false); }
   return <>
-    {!config.livePayments && <p role="status" className={styles.notice}>Card payment on this checkout is being configured. You can review your cart here or <a href={`${STORE}/checkout/?coastal_native=1`} className={styles.textLink}>complete checkout at the store</a>.</p>}
+    {config.testPayments && <p role="status" className={styles.notice}>LOCAL TEST MODE. Use Stripe dummy card 4242 4242 4242 4242. No real charge, WooCommerce order or shipment will be created.</p>}
+    {!config.livePayments && !config.testPayments && <p role="status" className={styles.notice}>Card payment on this checkout is being configured. You can review your cart here or <a href={`${STORE}/checkout/?coastal_native=1`} className={styles.textLink}>complete checkout at the store</a>.</p>}
     {canceled && <p className={styles.notice}>Payment was canceled. Your cart is saved.</p>}
     {paymentError && <p role="alert" className={styles.error}>Payment is temporarily unavailable. Your order has not been charged. Please try again or <a href={`${STORE}/checkout/?coastal_native=1`}>return to the store checkout</a>.</p>}
     {verificationPending && <p role="status" className={styles.notice}>Payment verification is pending. Please check your email or your store account before trying another payment.</p>}
@@ -98,12 +107,12 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
         {!sameBilling && <fieldset disabled={busy}><legend>Billing address</legend><AddressFields address={billing} change={value => { setBilling(value); setReviewed(false); }} config={config} prefix="billing" /></fieldset>}
         <fieldset disabled={busy}><legend>Shipping options</legend>{cart.shipping_rates.flatMap(pack => pack.shipping_rates.map(rate => <label className={styles.option} key={`${pack.package_id}:${rate.rate_id}`}><span><input type="radio" name={`shipping-${pack.package_id}`} checked={rate.selected} onChange={() => mutate("shipping", { package_id: pack.package_id, rate_id: rate.rate_id })} />{rate.name}</span><strong>{money(rate.price)}</strong></label>))}{cart.needs_shipping && !cart.shipping_rates.some(pack => pack.shipping_rates.length) && <p className={styles.muted}>Enter your address and review totals to see available shipping options.</p>}</fieldset>
         <fieldset disabled={busy}><legend>Payment options</legend><div className={styles.payment}><label className={styles.option}><span><input type="radio" defaultChecked name="payment" />Credit Card or Debit Card</span><CreditCard size={24} /></label><p><LockKeyhole size={17} />Complete your payment securely on Stripe.</p></div></fieldset>
-        {config.fields.length > 0 && <fieldset disabled={busy}><legend>Order information</legend><p className={styles.muted}><a href={`${STORE}/terms-conditions/`} target="_blank" rel="noreferrer">Terms & Conditions</a> · <a href={`${STORE}/privacy-policy/`} target="_blank" rel="noreferrer">Privacy Policy</a></p>{config.fields.map(field => <ExtraInput key={field.id} field={{ ...field, required: field.required && reviewed }} value={extras[field.id]} onChange={value => setExtras(previous => ({ ...previous, [field.id]: value }))} />)}</fieldset>}
+        {!config.testPayments && config.fields.length > 0 && <fieldset disabled={busy}><legend>Order information</legend><p className={styles.muted}><a href={`${STORE}/terms-conditions/`} target="_blank" rel="noreferrer">Terms & Conditions</a> · <a href={`${STORE}/privacy-policy/`} target="_blank" rel="noreferrer">Privacy Policy</a></p>{config.fields.map(field => <ExtraInput key={field.id} field={{ ...field, required: field.required && reviewed }} value={extras[field.id]} onChange={value => setExtras(previous => ({ ...previous, [field.id]: value }))} />)}</fieldset>}
         <label className={styles.checkbox}><input type="checkbox" checked={note} onChange={event => setNote(event.target.checked)} />Add a note to your order</label>
         {note && <label className={styles.field}><span>Order notes (optional)</span><textarea name="note" maxLength={500} /></label>}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {reviewed && <p role="status" className={styles.notice}>Your total is {money(cart.totals.total_price)}. Review your order, then continue to payment.</p>}
-        <div className={styles.actions}><a href={`${STORE}/cart/`} className={styles.textLink}>← Return to cart</a><button className={styles.primary} disabled={busy || verificationPending} type="submit">{busy ? "Updating checkout..." : reviewed ? "Continue to payment" : "Review order total"}</button></div>
+        <div className={styles.actions}><a href={`${STORE}/cart/`} className={styles.textLink}>← Return to cart</a><button className={styles.primary} disabled={busy || verificationPending} type="submit">{busy ? "Updating checkout..." : reviewed ? (config.testPayments ? "Continue to test payment" : "Continue to payment") : "Review order total"}</button></div>
       </form>
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
         {cart.items.map(item => <div key={item.key} className={styles.summaryProduct}><div className={styles.thumbnail}>{item.images[0] && <img src={item.images[0].src} alt={item.name} width={58} height={68} referrerPolicy="no-referrer" />}<span>{item.quantity}</span></div><div><h3>{item.name}</h3><p>{money(item.prices.price)}</p>{item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}</div><strong>{money(item.totals.line_total)}</strong></div>)}
