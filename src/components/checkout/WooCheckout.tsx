@@ -95,6 +95,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   const money = (amount: string) => new Intl.NumberFormat("en-US", { style: "currency", currency: cart.totals.currency_code }).format(Number(amount || 0) / 10 ** cart.totals.currency_minor_unit);
   function changeAddress(value: Address) { setAddress(value); setReviewed(false); }
   return <>
+    {(error || notice || canceled || paymentError || verificationPending) && <Toast key={error || notice || String(canceled) + String(paymentError) + String(verificationPending)} error={!!error || !!paymentError} message={error || notice || (paymentError ? "Payment is unavailable. No charge was made." : verificationPending ? "Payment verification is pending. Check your receipt before retrying." : "Payment canceled. Your cart is saved.")} />}
     {config.testPayments && <p role="status" className={styles.notice}>LOCAL TEST MODE. Use Stripe dummy card 4242 4242 4242 4242. No real charge, WooCommerce order or shipment will be created.</p>}
     {!config.livePayments && !config.testPayments && <p role="status" className={styles.notice}>Card payment on this checkout is being configured. You can review your cart here or <a href={`${STORE}/checkout/?coastal_native=1`} className={styles.textLink}>complete checkout at the store</a>.</p>}
     {canceled && <p className={styles.notice}>Payment was canceled. Your cart is saved.</p>}
