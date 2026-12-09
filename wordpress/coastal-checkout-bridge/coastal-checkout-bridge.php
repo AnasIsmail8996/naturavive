@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Coastal Checkout Bridge
  * Description: Transfers the WooCommerce cart to coastalvitalitys.com and reconciles verified Stripe payments.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires Plugins: woocommerce
  */
 defined('ABSPATH') || exit;
@@ -139,11 +139,11 @@ add_action('admin_menu', function () {
             check_admin_referer('ccb_settings');
             $enable = !empty($_POST['ccb_enabled']);
             $check = $enable ? wp_remote_get(CCB_DESTINATION . '/api/woocommerce/status', array('timeout' => 15)) : null;
-            $ready = !$enable || (!is_wp_error($check) && wp_remote_retrieve_response_code($check) === 200 && !empty(json_decode(wp_remote_retrieve_body($check), true)['livePayments']));
+            $ready = !$enable || (!is_wp_error($check) && wp_remote_retrieve_response_code($check) === 200 && !empty(json_decode(wp_remote_retrieve_body($check), true)['bridge']));
             if ($ready) {
                 update_option('ccb_enabled', $enable);
                 echo '<div class="notice notice-success"><p>Checkout bridge settings saved.</p></div>';
-            } else echo '<div class="notice notice-error"><p>Public redirection was not enabled. Deploy the checkout and configure live Stripe payments on Vercel first.</p></div>';
+            } else echo '<div class="notice notice-error"><p>Public redirection was not enabled. Deploy the checkout app on Vercel first.</p></div>';
         }
         echo '<div class="wrap"><h1>Coastal Checkout Bridge</h1><p>Destination: https://coastalvitalitys.com/checkout</p><p>Test the complete flow before enabling public redirection. Native checkout remains available at /checkout/?coastal_native=1.</p><form method="post">';
         wp_nonce_field('ccb_settings');

@@ -11,7 +11,7 @@ The plugin transfers the existing WooCommerce cart, including variation IDs, qua
 2. Install and activate the `coastal-checkout-bridge` plugin ZIP in WordPress. Public redirection defaults to disabled.
 3. Visit WooCommerce > Checkout Bridge, then use the admin preview with a populated cart. Confirm variations, quantities, discounts, shipping and required checkout fields.
 4. Complete an authorized payment verification before enabling public redirection. Do not certify age, legal terms or research purpose for someone else.
-5. Enable the redirect only after verification. The settings page refuses activation if the Vercel readiness endpoint does not report a live Stripe key.
+5. Enable the redirect only after verification. The settings page checks that the Vercel bridge is deployed. Redirect activation is independent of Stripe payment mode.
 
 Native checkout escape: `/checkout/?coastal_native=1`. To roll back the redirect, clear the setting in WooCommerce > Checkout Bridge. Leave the plugin active to reconcile existing payment sessions.
 
@@ -31,4 +31,4 @@ Order source and checkout domain appear in WooCommerce order details and adminis
 - Admin preview transferred four lines / seven units, retaining Single and 5-Pack variants and the $800 total.
 - Desktop and 320px mobile preview checked; no horizontal overflow.
 
-Live payment/order-email verification is still required. At initial deployment the Vercel readiness endpoint reported `livePayments: false`, so public redirection was left disabled.
+Public redirection is enabled in version 1.0.1 at the user request. Normal checkout redirects with the existing cart to the custom site. Live payment/order-email verification is still required; the custom checkout shows its payment availability and native-checkout fallback while live Stripe is unconfigured.
