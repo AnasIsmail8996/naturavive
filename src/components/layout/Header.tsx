@@ -15,8 +15,10 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BrandIcon } from "@/components/ui/BrandIcon";
 import { brandAssets } from "@/config/brand";
 import { navLinks } from "@/config/site";
+import { useCart } from "@/components/checkout/CartProvider";
 
-export function Header() {
+export function Header({ commerce = false }: { commerce?: boolean }) {
+  const { count } = useCart();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -77,13 +79,13 @@ export function Header() {
       <div
         ref={barRef}
         className={`w-full min-w-0 transition-colors duration-300 ${
-          solid
+          commerce ? "border-b border-white/10 bg-[#102c3e] shadow-sm" : solid
             ? "border-b border-black/5 bg-white/95 shadow-sm backdrop-blur-md"
             : "bg-transparent"
         }`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <BrandLogo placement="nav" variant="dark" />
+          <BrandLogo placement="nav" variant={commerce ? "light" : "dark"} />
 
           <nav
             className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 lg:flex"
@@ -95,7 +97,7 @@ export function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`cursor-pointer rounded-full px-3.5 py-2 text-sm font-bold tracking-wide text-[var(--nv-ink)] transition hover:bg-[var(--nv-ink)] hover:text-white ${
+                  className={`cursor-pointer rounded-full px-3.5 py-2 text-sm font-bold tracking-wide ${commerce ? "text-white" : "text-[var(--nv-ink)]"} transition hover:bg-[var(--nv-ink)] hover:text-white ${
                     active
                       ? "underline decoration-[var(--nv-leaf)] decoration-2 underline-offset-[10px]"
                       : ""
@@ -123,7 +125,7 @@ export function Header() {
                   className="nv-icon-ink"
                 />
               </HeaderIconButton>
-              <HeaderIconButton label="Cart" href="/#cart">
+              <HeaderIconButton label="Cart" href="/cart">
                 <span className="relative inline-flex">
                   <BrandIcon
                     src={brandAssets.icons.cart}
@@ -131,7 +133,7 @@ export function Header() {
                     className="nv-icon-ink"
                   />
                   <span className="absolute -right-2 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-[var(--nv-leaf)] text-[0.6rem] font-bold text-white">
-                    0
+                    {count}
                   </span>
                 </span>
               </HeaderIconButton>
@@ -196,7 +198,7 @@ export function Header() {
                       className="nv-icon-ink"
                     />
                   </HeaderIconButton>
-                  <HeaderIconButton label="Cart" href="/#cart">
+                  <HeaderIconButton label="Cart" href="/cart">
                     <BrandIcon
                       src={brandAssets.icons.cart}
                       size={22}

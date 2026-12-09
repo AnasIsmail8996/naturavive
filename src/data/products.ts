@@ -40,5 +40,5 @@ export const checkoutProducts: Record<string, CheckoutProduct> = {
 } as const;
 
 export function getCheckoutProduct(id: string): CheckoutProduct | null {
-  return checkoutProducts[id] ?? null;
+  return Object.hasOwn(checkoutProducts, id) ? checkoutProducts[id] : null;
 }

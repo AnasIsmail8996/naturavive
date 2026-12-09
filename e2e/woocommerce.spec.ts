@@ -1,0 +1,60 @@
+import { test, expect } from "@playwright/test";
+import { orderProof, sameOrigin, validOrderInput, wooRequest } from "../src/lib/woocommerce";
+import { GET as importCart } from "../src/app/api/woocommerce/import/route";
+import { POST as paymentStatus } from "../src/app/api/woocommerce/payment-status/route";
+import { getStripe } from "../src/lib/stripe";
+
+test("rejects forged order identifiers and cross-site mutation origins", () => {
+  expect(validOrderInput(12, "wc_order_abcdef12345")).toBe(true);
+  for (const order of [-1, 0, 1.2, "12", null]) expect(validOrderInput(order, "wc_order_abcdef12345")).toBe(false);
+  expect(validOrderInput(12, "wrong")).toBe(false);
+  expect(sameOrigin(new Request("https://coastalvitalitys.com/api/woocommerce/cart", { headers: { origin: "https://attacker.example" } }))).toBe(false);
+  expect(sameOrigin(new Request("https://coastalvitalitys.com/api/woocommerce/cart", { headers: { origin: "https://coastalvitalitys.com" } }))).toBe(true);
+});
+
+test("invalid and expired handoffs cannot retain an old cart cookie", async () => {
+  const invalid = await importCart(new Request("https://coastalvitalitys.com/api/woocommerce/import?code=bad"));
+  expect(invalid.headers.get("location")).toContain("expired=1");
+  expect(invalid.headers.get("set-cookie")).toContain("coastal_woo_cart=;");
+  expect(invalid.headers.get("cache-control")).toBe("no-store");
+});
+
+test("cart handoff exchanges only a fixed server origin and keeps tokens HttpOnly", async () => {
+  const original = global.fetch;
+  const captured: { url?: string; options?: RequestInit } = {};
+  global.fetch = (async (url, options) => { captured.url = String(url); captured.options = options; return Response.json({ cartToken: "header.payload.signature" }); }) as typeof fetch;
+  try {
+    const response = await importCart(new Request(`https://coastalvitalitys.com/api/woocommerce/import?code=${"a".repeat(64)}&redirect=https://attacker.example`));
+    expect(captured.url).toBe("https://coastalvitality.us/wp-json/coastal-bridge/v1/exchange");
+    expect(captured.options).toMatchObject({ cache: "no-store", redirect: "error", method: "POST" });
+    expect(response.headers.get("location")).toBe("https://coastalvitalitys.com/checkout?source=woocommerce");
+    expect(response.headers.get("set-cookie")).toMatch(/HttpOnly/i);
+    expect(response.headers.get("set-cookie")).toMatch(/SameSite=lax/i);
+    expect(response.headers.get("location")).not.toContain("signature");
+  } finally { global.fetch = original; }
+});
+
+test("WooCommerce failures are returned without rendering upstream HTML", async () => {
+  const original = global.fetch;
+  global.fetch = (async () => Response.json({ message: "<strong>Item unavailable</strong>" }, { status: 409 })) as typeof fetch;
+  try { await expect(wooRequest("wc/store/v1/cart")).rejects.toThrow("Item unavailable"); }
+  finally { global.fetch = original; }
+});
+
+test("payment reconciliation requires matching order proof and a live paid session", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_mock_only";
+  const stripe = getStripe(), original = stripe.checkout.sessions.retrieve;
+  const order = 12, key = "wc_order_abcdef12345";
+  let result = { metadata: { source: "coastalvitality.us", wooOrder: "12", wooProof: orderProof(order, key) }, livemode: false, payment_status: "paid", amount_total: 4500, currency: "usd", payment_intent: "pi_fixture" };
+  stripe.checkout.sessions.retrieve = (async () => result) as unknown as typeof original;
+  const request = (requestKey = key) => new Request("https://coastalvitalitys.com/api/woocommerce/payment-status", { method: "POST", body: JSON.stringify({ sessionId: "cs_test_fixture123", order, key: requestKey }) });
+  try {
+    const sandbox = await paymentStatus(request());
+    expect(await sandbox.json()).toMatchObject({ verified: true, paid: false });
+    expect((await paymentStatus(request("wc_order_wrongvalue"))).status).toBe(403);
+    result = { ...result, livemode: true };
+    expect(await (await paymentStatus(request())).json()).toMatchObject({ verified: true, paid: true, amount: 4500 });
+    result = { ...result, payment_status: "unpaid" };
+    expect(await (await paymentStatus(request())).json()).toMatchObject({ verified: true, paid: false });
+  } finally { stripe.checkout.sessions.retrieve = original; }
+});

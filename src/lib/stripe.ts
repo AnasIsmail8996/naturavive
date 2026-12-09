@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { siteConfig } from "@/config/site";
 
 let stripeClient: Stripe | null = null;
 
@@ -17,5 +18,5 @@ export function getStripe(): Stripe {
 export function getSiteUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
   if (fromEnv) return fromEnv;
-  return "http://localhost:3000";
+  return process.env.NODE_ENV === "production" ? siteConfig.domain : "http://localhost:3000";
 }

@@ -18,10 +18,10 @@ const nextConfig: NextConfig = {
   // Keep Cache Components for App Router performance; production uses .next after build.
   cacheComponents: true,
   partialPrefetching: true,
-  // Turbopack rules stay for local `next dev` only. Production build uses webpack (`npm run build`).
+  // Preserve CSS Module exports; apply the Tailwind loader to global styles only.
   turbopack: {
     rules: {
-      "*.css": {
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
