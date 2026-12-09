@@ -17,7 +17,7 @@ import { brandAssets } from "@/config/brand";
 import { navLinks } from "@/config/site";
 import { useCart } from "@/components/checkout/CartProvider";
 
-export function Header({ commerce = false }: { commerce?: boolean }) {
+export function Header({ commerce = false, storeCart = false }: { commerce?: boolean; storeCart?: boolean }) {
   const { count } = useCart();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -125,16 +125,16 @@ export function Header({ commerce = false }: { commerce?: boolean }) {
                   className="nv-icon-ink"
                 />
               </HeaderIconButton>
-              <HeaderIconButton label="Cart" href="/cart">
+              <HeaderIconButton label="Cart" href={storeCart ? "https://coastalvitality.us/cart/" : "/cart"}>
                 <span className="relative inline-flex">
                   <BrandIcon
                     src={brandAssets.icons.cart}
                     size={20}
                     className="nv-icon-ink"
                   />
-                  <span className="absolute -right-2 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-[var(--nv-leaf)] text-[0.6rem] font-bold text-white">
+                  {!storeCart && <span className="absolute -right-2 -top-1.5 inline-flex size-4 items-center justify-center rounded-full bg-[var(--nv-leaf)] text-[0.6rem] font-bold text-white">
                     {count}
-                  </span>
+                  </span>}
                 </span>
               </HeaderIconButton>
             </div>
@@ -198,7 +198,7 @@ export function Header({ commerce = false }: { commerce?: boolean }) {
                       className="nv-icon-ink"
                     />
                   </HeaderIconButton>
-                  <HeaderIconButton label="Cart" href="/cart">
+                  <HeaderIconButton label="Cart" href={storeCart ? "https://coastalvitality.us/cart/" : "/cart"}>
                     <BrandIcon
                       src={brandAssets.icons.cart}
                       size={22}

@@ -10,8 +10,8 @@ import { Roboto, DM_Serif_Display } from "next/font/google";
 const bodyFont = Roboto({ subsets: ["latin"], variable: "--checkout-body", display: "swap" });
 const headingFont = DM_Serif_Display({ subsets: ["latin"], weight: "400", variable: "--checkout-heading", display: "swap" });
 
-export function CommerceShell({ title, children }: { title: string; children: ReactNode }) {
-  return <><Header commerce /><main className={`${styles.page} ${bodyFont.variable} ${headingFont.variable}`}>
+export function CommerceShell({ title, children, storeCart = false }: { title: string; children: ReactNode; storeCart?: boolean }) {
+  return <><Header commerce storeCart={storeCart} /><main className={`${styles.page} ${bodyFont.variable} ${headingFont.variable}`}>
     <div className={styles.banner}><h1>{title}</h1><span /></div>
     <div className={`${styles.container} ${title === "Cart" ? styles.cartContainer : ""}`}>{children}</div>
   </main><Footer /></>;

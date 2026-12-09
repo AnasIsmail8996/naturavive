@@ -16,6 +16,12 @@ type Cart = {
   shipping_rates: { package_id: number; shipping_rates: { rate_id: string; name: string; price: string; selected: boolean }[] }[];
 };
 const STORE = "https://coastalvitality.us";
+// WooCommerce returns HTML entities. Decode into plain text, never rendered HTML.
+function decodeText(text: string) {
+  const textarea = document.createElement("textarea");
+  textarea.innerHTML = text;
+  return textarea.value;
+}
 async function cartAction(action: string, data: unknown) {
   const response = await fetch("/api/woocommerce/cart", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, data }) });
   const result = await response.json();
@@ -41,6 +47,8 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
     fetch("/api/woocommerce/cart", { cache: "no-store", signal: controller.signal }).then(async (response) => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load checkout.");
+      result.cart.items = result.cart.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name), variation: item.variation.map(variant => ({ attribute: decodeText(variant.attribute), value: decodeText(variant.value) })) }));
+      result.config.countries = Object.fromEntries(Object.entries(result.config.countries as Record<string, string>).map(([code, name]) => [code, decodeText(name)]));
       setCart(result.cart); setConfig(result.config);
       setAddress({ ...result.cart.shipping_address, country: result.cart.shipping_address.country || "US", email: result.cart.billing_address.email || "" });
       setBilling({ ...result.cart.billing_address, country: result.cart.billing_address.country || "US" });
@@ -50,7 +58,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   async function mutate(action: string, data: unknown) {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError("");
-    try { const result = await cartAction(action, data); setCart(result); setReviewed(false); }
+    try { const result = await cartAction(action, data); result.items = result.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) })); setCart(result); setReviewed(false); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -63,6 +71,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       const addresses = { shipping_address: address, billing_address: { ...(sameBilling ? address : billing), email: address.email, phone: address.phone || billing.phone || "" } };
       if (!reviewed) {
         const updated = await cartAction("address", addresses);
+        updated.items = updated.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) }));
         setCart(updated); setReviewed(true);
       } else {
         const result = await cartAction("checkout", { ...addresses, additional_fields: extras, customer_note: customerNote });
@@ -89,7 +98,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
         {!sameBilling && <fieldset disabled={busy}><legend>Billing address</legend><AddressFields address={billing} change={value => { setBilling(value); setReviewed(false); }} config={config} prefix="billing" /></fieldset>}
         <fieldset disabled={busy}><legend>Shipping options</legend>{cart.shipping_rates.flatMap(pack => pack.shipping_rates.map(rate => <label className={styles.option} key={`${pack.package_id}:${rate.rate_id}`}><span><input type="radio" name={`shipping-${pack.package_id}`} checked={rate.selected} onChange={() => mutate("shipping", { package_id: pack.package_id, rate_id: rate.rate_id })} />{rate.name}</span><strong>{money(rate.price)}</strong></label>))}{cart.needs_shipping && !cart.shipping_rates.some(pack => pack.shipping_rates.length) && <p className={styles.muted}>Enter your address and review totals to see available shipping options.</p>}</fieldset>
         <fieldset disabled={busy}><legend>Payment options</legend><div className={styles.payment}><label className={styles.option}><span><input type="radio" defaultChecked name="payment" />Credit Card or Debit Card</span><CreditCard size={24} /></label><p><LockKeyhole size={17} />Complete your payment securely on Stripe.</p></div></fieldset>
-        {config.fields.length > 0 && <fieldset disabled={busy}><legend>Order information</legend>{config.fields.map(field => <ExtraInput key={field.id} field={field} value={extras[field.id]} onChange={value => setExtras(previous => ({ ...previous, [field.id]: value }))} />)}</fieldset>}
+        {config.fields.length > 0 && <fieldset disabled={busy}><legend>Order information</legend><p className={styles.muted}><a href={`${STORE}/terms-conditions/`} target="_blank" rel="noreferrer">Terms & Conditions</a> · <a href={`${STORE}/privacy-policy/`} target="_blank" rel="noreferrer">Privacy Policy</a></p>{config.fields.map(field => <ExtraInput key={field.id} field={{ ...field, required: field.required && reviewed }} value={extras[field.id]} onChange={value => setExtras(previous => ({ ...previous, [field.id]: value }))} />)}</fieldset>}
         <label className={styles.checkbox}><input type="checkbox" checked={note} onChange={event => setNote(event.target.checked)} />Add a note to your order</label>
         {note && <label className={styles.field}><span>Order notes (optional)</span><textarea name="note" maxLength={500} /></label>}
         {error && <p role="alert" className={styles.error}>{error}</p>}
