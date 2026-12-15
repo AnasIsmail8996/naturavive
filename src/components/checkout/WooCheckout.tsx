@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CreditCard, LockKeyhole } from "lucide-react";
 import { Toast } from "@/components/ui/Toast";
+import { wooCheckoutLabel } from "@/lib/woo-checkout-label";
 import styles from "./checkout.module.css";
 
 type Address = Record<string, string>;
@@ -17,9 +18,6 @@ type Cart = {
   shipping_rates: { package_id: number; shipping_rates: { rate_id: string; name: string; price: string; selected: boolean }[] }[];
 };
 const STORE = "https://coastalvitality.us";
-const checkoutLabels = new Map([
-  ["Parrox Bacteriostatic Water (30 mL)", "Bacteriostatic Water, 30 mL"],
-]);
 // WooCommerce returns HTML entities. Decode into plain text, never rendered HTML.
 function decodeText(text: string) {
   const textarea = document.createElement("textarea");
@@ -120,7 +118,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       </form>
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
         {cart.items.map(item => {
-          const label = checkoutLabels.get(item.name) ?? item.name;
+          const label = wooCheckoutLabel(item.name);
           const sku = item.sku?.trim();
           const reference = sku ? `SKU: ${sku}` : Number.isSafeInteger(item.id) && item.id > 0 ? `Item ID: ${item.id}` : null;
           return <div key={item.key} className={styles.summaryProduct}>

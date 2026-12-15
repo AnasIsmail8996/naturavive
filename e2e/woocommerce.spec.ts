@@ -1,5 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { orderProof, sameOrigin, validOrderInput, wooRequest, wooAddress } from "../src/lib/woocommerce";
+import { wooCheckoutLabel } from "../src/lib/woo-checkout-label";
+
+test("checkout labels preserve compound names, strength, and distinguishing qualifiers", () => {
+  expect(wooCheckoutLabel("Parrox Bacteriostatic Water | 30mL Research")).toBe("Bacteriostatic Water, 30 mL");
+  expect(wooCheckoutLabel("Parrox Bacteriostatic Water (30 mL)")).toBe("Bacteriostatic Water, 30 mL");
+  expect(wooCheckoutLabel("CJC-1295 & IPAMORELIN 10mg")).toBe("CJC-1295 & Ipamorelin 10 mg");
+  expect(wooCheckoutLabel("NAD+ (Buffered)")).toBe("NAD+ (Buffered)");
+  expect(wooCheckoutLabel("GHK-Cu 100mg")).toBe("GHK-Cu 100 mg");
+});
 
 test("address payload includes optional empty fields required by Woo schema", () => {
   const input = { first_name: " Test ", email: "test@example.com", country: "US" };
