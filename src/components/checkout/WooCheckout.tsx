@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -50,7 +49,6 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
     fetch("/api/woocommerce/cart", { cache: "no-store", signal: controller.signal }).then(async (response) => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load checkout.");
-      result.cart.items = result.cart.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name), variation: item.variation.map(variant => ({ attribute: decodeText(variant.attribute), value: decodeText(variant.value) })) }));
       result.config.countries = Object.fromEntries(Object.entries(result.config.countries as Record<string, string>).map(([code, name]) => [code, decodeText(name)]));
       setCart(result.cart); setConfig(result.config);
       setAddress({ ...result.cart.shipping_address, country: result.cart.shipping_address.country || "US", email: result.cart.billing_address.email || "" });
@@ -61,7 +59,7 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
   async function mutate(action: string, data: unknown) {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(""); setNotice("");
-    try { const result = await cartAction(action, data); result.items = result.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) })); setCart(result); setReviewed(false); setNotice(action === "coupon" ? "Coupon applied." : action === "removeCoupon" ? "Coupon removed." : "Shipping updated."); }
+    try { const result = await cartAction(action, data); setCart(result); setReviewed(false); setNotice(action === "coupon" ? "Coupon applied." : action === "removeCoupon" ? "Coupon removed." : "Shipping updated."); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -74,7 +72,6 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       const addresses = { shipping_address: address, billing_address: { ...(sameBilling ? address : billing), email: address.email, phone: address.phone || billing.phone || "" } };
       if (!reviewed) {
         const updated = await cartAction("address", addresses);
-        updated.items = updated.items.map((item: Cart["items"][number]) => ({ ...item, name: decodeText(item.name) }));
         setCart(updated); setReviewed(true); setNotice("Order total updated. You can continue to payment.");
       } else {
         const result = await cartAction(config?.testPayments ? "sandbox" : "checkout", { ...addresses, additional_fields: extras, customer_note: customerNote });
@@ -117,26 +114,12 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
         <div className={styles.actions}><a href={`${STORE}/cart/`} className={styles.textLink}>← Return to cart</a><button className={styles.primary} disabled={busy || verificationPending} type="submit">{busy ? "Updating checkout..." : reviewed ? (config.testPayments ? "Continue to test payment" : "Continue to payment") : "Review order total"}</button></div>
       </form>
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
-        {cart.items.map(item => {
-          const label = wooCheckoutLabel(item.name);
-          const sku = item.sku?.trim();
-          const reference = sku ? `SKU: ${sku}` : Number.isSafeInteger(item.id) && item.id > 0 ? `Item ID: ${item.id}` : null;
-          return <div key={item.key} className={styles.summaryProduct}>
-            <div className={styles.thumbnail}>
-              {item.images[0] && <img src={item.images[0].src} alt="" width={58} height={68} referrerPolicy="no-referrer" />}
-              <span>{item.quantity}</span>
-            </div>
-            <div className={styles.wooSummaryDetails}>
-              <div className={styles.wooSummaryHeadline}>
-                <h3>{reference ?? label}</h3>
-                <strong>{money(item.totals.line_total)}</strong>
-              </div>
-              {reference && <p>{label}</p>}
-              {item.quantity > 1 && <small className="block">{money(item.prices.price)} each</small>}
-              {item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}
-            </div>
-          </div>;
-        })}
+        {cart.items.map(item => (
+          <div key={item.key} className={styles.wooSummaryHeadline}>
+            <h3>{wooCheckoutLabel(item)}</h3>
+            <strong>{money(item.totals.line_total)}</strong>
+          </div>
+        ))}
         <details className={styles.coupon} open><summary>Add coupons</summary><div className={styles.couponEntry}><label><span>Enter code</span><input value={coupon} aria-label="Enter code" maxLength={100} onChange={event => setCoupon(event.target.value)} /></label><button type="button" disabled={busy || !coupon.trim()} onClick={() => mutate("coupon", { code: coupon.trim() })}>Apply</button></div>{cart.coupons.map(item => <button key={item.code} className={styles.textLink} type="button" disabled={busy} onClick={() => mutate("removeCoupon", { code: item.code })}>Remove {item.code}</button>)}</details>
         <dl className={styles.totals}>{[["Subtotal", cart.totals.total_items], ["Discount", `-${cart.totals.total_discount}`], ["Shipping", cart.totals.total_shipping], ["Fees", cart.totals.total_fees], ["Tax", cart.totals.total_tax]].map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{money(amount)}</dd></div>)}<div className={styles.total}><dt>Total</dt><dd>{money(cart.totals.total_price)}</dd></div></dl>
         <p className={styles.muted}>Shopping at coastalvitality.us. Secure checkout at coastalvitalitys.com.</p><a href={`${STORE}/cart/`} className={styles.textLink}>Edit cart</a>
