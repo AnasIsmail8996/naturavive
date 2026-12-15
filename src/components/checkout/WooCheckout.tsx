@@ -17,6 +17,9 @@ type Cart = {
   shipping_rates: { package_id: number; shipping_rates: { rate_id: string; name: string; price: string; selected: boolean }[] }[];
 };
 const STORE = "https://coastalvitality.us";
+const checkoutLabels = new Map([
+  ["Parrox Bacteriostatic Water (30 mL)", "Bacteriostatic Water, 30 mL"],
+]);
 // WooCommerce returns HTML entities. Decode into plain text, never rendered HTML.
 function decodeText(text: string) {
   const textarea = document.createElement("textarea");
@@ -117,15 +120,16 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       </form>
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
         {cart.items.map(item => {
+          const label = checkoutLabels.get(item.name) ?? item.name;
           const sku = item.sku?.trim();
           const reference = sku ? `SKU: ${sku}` : Number.isSafeInteger(item.id) && item.id > 0 ? `Item ID: ${item.id}` : null;
           return <div key={item.key} className={styles.summaryProduct}>
             <div className={styles.thumbnail}>
-              {item.images[0] && <img src={item.images[0].src} alt={item.name} width={58} height={68} referrerPolicy="no-referrer" />}
+              {item.images[0] && <img src={item.images[0].src} alt="" width={58} height={68} referrerPolicy="no-referrer" />}
               <span>{item.quantity}</span>
             </div>
             <div className="min-w-0">
-              <h3>{item.name}</h3>
+              <h3>{label}</h3>
               {reference && <small className="block [overflow-wrap:anywhere]">{reference}</small>}
               <p>{money(item.prices.price)}</p>
               {item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}
