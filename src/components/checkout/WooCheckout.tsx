@@ -126,13 +126,15 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
               {item.images[0] && <img src={item.images[0].src} alt="" width={58} height={68} referrerPolicy="no-referrer" />}
               <span>{item.quantity}</span>
             </div>
-            <div className="min-w-0">
-              <h3>{label}</h3>
-              {reference && <small className="block [overflow-wrap:anywhere]">{reference}</small>}
-              <p>{money(item.prices.price)}</p>
+            <div className={styles.wooSummaryDetails}>
+              <div className={styles.wooSummaryHeadline}>
+                <h3>{reference ?? label}</h3>
+                <strong>{money(item.totals.line_total)}</strong>
+              </div>
+              {reference && <p>{label}</p>}
+              {item.quantity > 1 && <small className="block">{money(item.prices.price)} each</small>}
               {item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}
             </div>
-            <strong>{money(item.totals.line_total)}</strong>
           </div>;
         })}
         <details className={styles.coupon} open><summary>Add coupons</summary><div className={styles.couponEntry}><label><span>Enter code</span><input value={coupon} aria-label="Enter code" maxLength={100} onChange={event => setCoupon(event.target.value)} /></label><button type="button" disabled={busy || !coupon.trim()} onClick={() => mutate("coupon", { code: coupon.trim() })}>Apply</button></div>{cart.coupons.map(item => <button key={item.code} className={styles.textLink} type="button" disabled={busy} onClick={() => mutate("removeCoupon", { code: item.code })}>Remove {item.code}</button>)}</details>
