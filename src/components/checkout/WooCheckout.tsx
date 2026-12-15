@@ -11,7 +11,7 @@ type ExtraField = { id: string; label: string; type: string; required: boolean; 
 type Config = { fields: ExtraField[]; countries: Record<string, string>; states: Record<string, Record<string, string>>; livePayments: boolean; testPayments: boolean };
 type Totals = { currency_code: string; currency_minor_unit: number; total_price: string; total_items: string; total_shipping: string; total_tax: string; total_discount: string; total_fees: string };
 type Cart = {
-  items: { key: string; name: string; quantity: number; images: { src: string }[]; variation: { attribute: string; value: string }[]; totals: { line_total: string }; prices: { price: string } }[];
+  items: { key: string; id: number; sku?: string; name: string; quantity: number; images: { src: string }[]; variation: { attribute: string; value: string }[]; totals: { line_total: string }; prices: { price: string } }[];
   totals: Totals; shipping_address: Address; billing_address: Address;
   coupons: { code: string }[]; needs_shipping: boolean;
   shipping_rates: { package_id: number; shipping_rates: { rate_id: string; name: string; price: string; selected: boolean }[] }[];
@@ -116,7 +116,23 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
         <div className={styles.actions}><a href={`${STORE}/cart/`} className={styles.textLink}>← Return to cart</a><button className={styles.primary} disabled={busy || verificationPending} type="submit">{busy ? "Updating checkout..." : reviewed ? (config.testPayments ? "Continue to test payment" : "Continue to payment") : "Review order total"}</button></div>
       </form>
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
-        {cart.items.map(item => <div key={item.key} className={styles.summaryProduct}><div className={styles.thumbnail}>{item.images[0] && <img src={item.images[0].src} alt={item.name} width={58} height={68} referrerPolicy="no-referrer" />}<span>{item.quantity}</span></div><div><h3>{item.name}</h3><p>{money(item.prices.price)}</p>{item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}</div><strong>{money(item.totals.line_total)}</strong></div>)}
+        {cart.items.map(item => {
+          const sku = item.sku?.trim();
+          const reference = sku ? `SKU: ${sku}` : Number.isSafeInteger(item.id) && item.id > 0 ? `Item ID: ${item.id}` : null;
+          return <div key={item.key} className={styles.summaryProduct}>
+            <div className={styles.thumbnail}>
+              {item.images[0] && <img src={item.images[0].src} alt={item.name} width={58} height={68} referrerPolicy="no-referrer" />}
+              <span>{item.quantity}</span>
+            </div>
+            <div className="min-w-0">
+              <h3>{item.name}</h3>
+              {reference && <small className="block [overflow-wrap:anywhere]">{reference}</small>}
+              <p>{money(item.prices.price)}</p>
+              {item.variation.map(variant => <small key={variant.attribute}>{variant.attribute}: {variant.value}<br /></small>)}
+            </div>
+            <strong>{money(item.totals.line_total)}</strong>
+          </div>;
+        })}
         <details className={styles.coupon} open><summary>Add coupons</summary><div className={styles.couponEntry}><label><span>Enter code</span><input value={coupon} aria-label="Enter code" maxLength={100} onChange={event => setCoupon(event.target.value)} /></label><button type="button" disabled={busy || !coupon.trim()} onClick={() => mutate("coupon", { code: coupon.trim() })}>Apply</button></div>{cart.coupons.map(item => <button key={item.code} className={styles.textLink} type="button" disabled={busy} onClick={() => mutate("removeCoupon", { code: item.code })}>Remove {item.code}</button>)}</details>
         <dl className={styles.totals}>{[["Subtotal", cart.totals.total_items], ["Discount", `-${cart.totals.total_discount}`], ["Shipping", cart.totals.total_shipping], ["Fees", cart.totals.total_fees], ["Tax", cart.totals.total_tax]].map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{money(amount)}</dd></div>)}<div className={styles.total}><dt>Total</dt><dd>{money(cart.totals.total_price)}</dd></div></dl>
         <p className={styles.muted}>Shopping at coastalvitality.us. Secure checkout at coastalvitalitys.com.</p><a href={`${STORE}/cart/`} className={styles.textLink}>Edit cart</a>
