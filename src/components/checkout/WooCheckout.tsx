@@ -116,6 +116,13 @@ export function WooCheckout({ expired, canceled, paymentError, verificationPendi
       <aside className={styles.summary} aria-label="Order summary"><h2 className={styles.summaryHeading}>Order summary</h2>
         {cart.items.map(item => (
           <div key={item.key} className={styles.wooSummaryHeadline}>
+            {item.images?.[0]?.src && (
+              <div className={styles.thumbnail}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.images[0].src} alt="" width={58} height={68} referrerPolicy="no-referrer" />
+                <span>{item.quantity}</span>
+              </div>
+            )}
             <h3>{wooCheckoutLabel(item)}</h3>
             <strong>{money(item.totals.line_total)}</strong>
           </div>
